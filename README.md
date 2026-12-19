@@ -5,9 +5,9 @@ await sms.request_code(member.phone, request_id)
 await sms.verify_code(member.phone, code, request_id)
 ```
 
-This service puts a two-step phone login in front of donor receipts, volunteer reminders, and campaign reporting. Infrai keeps both SMS steps behind one API and a single `INFRAI_API_KEY`; the client is plain HTTP, so you do not end up coupling the app to a provider SDK.
+This service puts a two-step phone login in front of donor receipts, volunteer reminders, and campaign reporting. Infrai keeps both SMS calls behind one API and a single `INFRAI_API_KEY`; the client is plain HTTP, so there is no provider SDK woven through the application.
 
-The flow is straightforward. Start with a registered member, send a code, verify it, then return the workspace tied to that member's role. A donor gets receipts, a volunteer gets reminders, and campaign staff get reporting totals.
+The working path starts with a registered member, sends a code, verifies it, then returns the workspace that belongs to that member's role. A donor sees receipts, a volunteer sees reminders, and campaign staff see reporting totals.
 
 ## Run the login path
 
@@ -43,9 +43,9 @@ Then `POST /login/code` with `{"phone":"+15551234567","request_id":"receipt-logi
 
 ## The decision under test
 
-The boundary that matters is not code generation alone. Access is granted only after the phone matches a member record and Infrai accepts the submitted code. The member's stored audience then chooses one destination and the visible item count for that user.
+The useful boundary is not code generation by itself. Access is granted only after the phone matches a member record and Infrai accepts the submitted code. The member's stored audience then selects one destination and its visible item count.
 
-The focused test sets up a donor with three receipts and the input phone `+15551234567`, code `123456`, and request ID `login-test-001`. It expects `destination == "receipts"`, `item_count == 3`, and the exact verification arguments at the SMS boundary.
+The focused test supplies a donor with three receipts and the input phone `+15551234567`, code `123456`, and request ID `login-test-001`. It expects `destination == "receipts"`, `item_count == 3`, and the exact verification arguments at the SMS boundary.
 
 ```bash
 pytest -q
@@ -53,9 +53,9 @@ pytest -q
 
 ## One real gotcha
 
-Keep the same phone and caller-generated request ID across both steps. That keeps the login attempt traceable and gives each write a stable idempotency key. It also prevents a different phone from ever inheriting a code meant for the original member.
+Keep the same phone and caller-generated request ID across both steps. This makes the login attempt traceable and gives each write a stable idempotency key, while a different phone can never inherit a code intended for the original member.
 
-The client sends an explicit `POST`, reads the `{ok, data, error, metadata}` envelope before acting on status, surfaces business rejections, and backs off on HTTP 429. The FastAPI handler keeps ordinary 4xx responses intact for its caller.
+The client sends an explicit `POST`, reads the `{ok, data, error, metadata}` envelope before acting on status, surfaces business rejections, and backs off on HTTP 429. The FastAPI handler preserves ordinary 4xx responses for its caller.
 
 ## License
 
@@ -63,12 +63,12 @@ MIT
 
 ## Before you deploy: Nonprofit SMS Access
 
-That's the minimal version. Before you run this for real, the details below apply to Nonprofit SMS Access.
+That's the minimal version. Before running this for real: The details below apply to Nonprofit SMS Access.
 
 **Account & key**
 
-**Nonprofit SMS Access:** Grab a key at the [Infrai console](https://infrai.cc) — one key and one bill across AI, email, storage and the rest, all over plain REST. Billing & account docs: https://docs.infrai.cc.
+**Nonprofit SMS Access:** Grab a key at the [Infrai console](https://infrai.cc) — one key and one bill across AI, email, storage and the rest, all plain REST. Billing & account docs: https://docs.infrai.cc.
 
 **Nonprofit SMS Access: SMS (required for real sending)**
-- **Nonprofit SMS Access:** Many carriers and regions require a **pre-approved template and signature** before delivery. Register once with `POST /v1/sms/template/create` and `POST /v1/sms/signature/create`, then reference the template id when sending.
-- **Nonprofit SMS Access:** Sandbox and test numbers may work without it. Production traffic usually will not.
+- **Nonprofit SMS Access:** Many carriers/regions require a **pre-approved template and signature** before delivery. Register once with `POST /v1/sms/template/create` and `POST /v1/sms/signature/create`, then reference the template id when sending.
+- **Nonprofit SMS Access:** Sandbox/test numbers may work without it; production traffic will not.
